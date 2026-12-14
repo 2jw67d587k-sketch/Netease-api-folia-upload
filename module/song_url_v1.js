@@ -53,5 +53,31 @@ module.exports = async (query, request) => {
   if (data.level == 'sky') {
     data.immerseType = 'c51'
   }
-  return request(`/api/song/enhance/player/url/v1`, data, createOption(query))
+  const res = await request(
+    `/api/song/enhance/player/url/v1`,
+    data,
+    createOption(query),
+  )
+  const hasUrl = (r) => (r?.body?.data || []).some((i) => i && i.url)
+  if (!hasUrl(res)) {
+    // v1 接口被风控(-460)或无播放地址时，回退到旧接口
+    const brMap = {
+      standard: 128000,
+      higher: 192000,
+      exhigh: 320000,
+      lossless: 999000,
+      hires: 1999000,
+      jyeffect: 1999000,
+      sky: 1999000,
+      jymaster: 1999000,
+    }
+    const br = brMap[query.level] || 320000
+    const fallback = await request(
+      `/api/song/enhance/player/url`,
+      { ids: JSON.stringify([String(query.id)]), br },
+      createOption(query),
+    )
+    if (hasUrl(fallback)) return fallback
+  }
+  return res
 }
