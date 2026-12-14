@@ -1,8 +1,7 @@
 const createOption = (query, crypto = '') => {
   return {
     crypto: query.crypto || crypto || '',
-    cookie: query.cookie || process.env.NETEASE_COOKIE,
-    ua: query.ua || '',
+cookie: (query.cookie && Object.keys(query.cookie).length ? query.cookie : '') || process.env.NETEASE_COOKIE,    ua: query.ua || '',
     proxy: query.proxy,
     realIP: query.realIP,
     randomCNIP: query.randomCNIP || false,
