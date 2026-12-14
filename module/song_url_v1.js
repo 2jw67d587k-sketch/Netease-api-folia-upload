@@ -53,14 +53,15 @@ module.exports = async (query, request) => {
   if (data.level == 'sky') {
     data.immerseType = 'c51'
   }
-  const res = await request(
-    `/api/song/enhance/player/url/v1`,
-    data,
-    createOption(query),
-  )
-  const hasUrl = (r) => (r?.body?.data || []).some((i) => i && i.url)
+  let res
+  try {
+    res = await request(`/api/song/enhance/player/url/v1`, data, createOption(query))
+  } catch (e) {
+    res = e && e.body ? e : { status: 500, body: { code: 500, msg: String((e && e.message) || e) } }
+  }
+  const hasUrl = (r) => ((r && r.body && r.body.data) || []).some((i) => i && i.url)
   if (!hasUrl(res)) {
-    // v1 接口被风控(-460)或无播放地址时，回退到旧接口
+    // v1 接口被风控(-460)或无播放地址时，回退到旧接口（request 在非 200 时会 reject，需捕获）
     const brMap = {
       standard: 128000,
       higher: 192000,
@@ -72,12 +73,16 @@ module.exports = async (query, request) => {
       jymaster: 1999000,
     }
     const br = brMap[query.level] || 320000
-    const fallback = await request(
-      `/api/song/enhance/player/url`,
-      { ids: JSON.stringify([String(query.id)]), br },
-      createOption(query),
-    )
-    if (hasUrl(fallback)) return fallback
+    try {
+      const fallback = await request(
+        `/api/song/enhance/player/url`,
+        { ids: JSON.stringify([String(query.id)]), br },
+        createOption(query),
+      )
+      if (hasUrl(fallback)) return fallback
+    } catch (e) {
+      if (hasUrl(e)) return e
+    }
   }
   return res
 }
